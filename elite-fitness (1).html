@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Elite Fitness</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Elite Fit">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --accent: #c8f25a;
+            --accent-dim: rgba(200, 242, 90, 0.12);
+            --accent-glow: rgba(200, 242, 90, 0.25);
+            --teal: #5af2e0;
+            --teal-dim: rgba(90, 242, 224, 0.1);
+            --bg: #080808;
+            --surface: rgba(255,255,255,0.035);
+            --surface-hover: rgba(255,255,255,0.06);
+            --border: rgba(255,255,255,0.06);
+            --border-bright: rgba(255,255,255,0.12);
+            --text: #f0f0f0;
+            --text-mid: #888;
+            --text-dim: #444;
+            --red: #ff4545;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Syne', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-font-smoothing: antialiased;
+            padding-bottom: calc(90px + env(safe-area-inset-bottom));
+            padding-top: env(safe-area-inset-top);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Subtle noise texture overlay */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.6;
+        }
+
+        /* Ambient glow spots */
+        body::after {
+            content: '';
+            position: fixed;
+            top: -20vh;
+            left: -10vw;
+            width: 60vw;
+            height: 60vw;
+            background: radial-gradient(circle, rgba(200,242,90,0.04) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ─── TABS ─── */
+        .container {
+            display: none;
+            position: relative;
+            z-index: 1;
+            padding: 0 18px;
+            animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .container.active { display: block; }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(16px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ─── HEADER ─── */
+        .page-header {
+            padding: 52px 0 6px;
+            position: relative;
+        }
+        .page-eyebrow {
+            font-family: 'DM Mono', monospace;
+            font-size: 10px;
+            font-weight: 400;
+            letter-spacing: 3px;
+            color: var(--accent);
+            text-transform: uppercase;
+            margin-bottom: 8px;
+            opacity: 0.8;
+        }
+        .page-title {
+            font-size: 38px;
+            font-weight: 800;
+            letter-spacing: -1.5px;
+            line-height: 1;
+            color: var(--text);
+        }
+        .page-title span { color: var(--accent); }
+        .stats-summary {
+            font-family: 'DM Mono', monospace;
+            font-size: 12px;
+            color: var(--teal);
+            margin-top: 10px;
+            letter-spacing: 0.5px;
+        }
+
+        /* ─── SECTION LABEL ─── */
+        .section-label {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 28px 0 14px;
+        }
+        .section-label-text {
+            font-family: 'DM Mono', monospace;
+            font-size: 10px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--text-dim);
+        }
+        .section-label::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border);
+        }
+
+        /* ─── CARDS ─── */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 22px;
+            margin-bottom: 16px;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            position: relative;
+            overflow: hidden;
+            transition: border-color 0.3s;
+        }
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+        }
+
+        /* Day badge inside card */
+        .day-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--accent-dim);
+            border: 1px solid rgba(200,242,90,0.2);
+            border-radius: 8px;
+            padding: 5px 10px;
+            font-family: 'DM Mono', monospace;
+            font-size: 10px;
+            letter-spacing: 2px;
+            color: var(--accent);
+            text-transform: uppercase;
+            margin-bottom: 18px;
+        }
+
+        /* ─── INPUTS ─── */
+        .input-group { display: flex; flex-direction: column; gap: 10px; }
+
+        input {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid var(--border);
+            padding: 16px 18px;
+            border-radius: 14px;
+            color: var(--text);
+            font-family: 'Syne', sans-serif;
+            font-size: 15px;
+            font-weight: 400;
+            outline: none;
+            transition: border-color 0.2s, background 0.2s;
+            -webkit-appearance: none;
+        }
+        input:focus {
+            border-color: var(--border-bright);
+            background: rgba(255,255,255,0.06);
+        }
+        input::placeholder { color: var(--text-dim); }
+
+        /* ─── BUTTONS ─── */
+        .btn {
+            padding: 16px 20px;
+            border-radius: 14px;
+            font-family: 'Syne', sans-serif;
+            font-weight: 700;
+            font-size: 14px;
+            letter-spacing: 0.5px;
+            border: none;
+            cursor: pointer;
+            transition: transform 0.12s, opacity 0.12s;
+            -webkit-appearance: none;
+        }
+        .btn:active { transform: scale(0.96); opacity: 0.85; }
+
+        .btn-accent {
+            background: var(--accent);
+            color: #080808;
+        }
+        .btn-teal {
+            background: transparent;
+            border: 1px solid rgba(90,242,224,0.35);
+            color: var(--teal);
+        }
+        .btn-ghost {
+            background: var(--surface-hover);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        /* ─── LIST ITEMS (weight/body) ─── */
+        .list-divider { height: 1px; background: var(--border); margin: 4px 0; }
+        
+        .list-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 0;
+            gap: 12px;
+        }
+        .item-left { flex: 1; min-width: 0; }
+        .item-name {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--text);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .item-meta {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 6px;
+            flex-wrap: wrap;
+        }
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            background: var(--accent-dim);
+            border: 1px solid rgba(200,242,90,0.15);
+            color: var(--accent);
+            font-family: 'DM Mono', monospace;
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: 1px;
+            padding: 3px 8px;
+            border-radius: 6px;
+        }
+        .badge-teal {
+            background: var(--teal-dim);
+            border-color: rgba(90,242,224,0.15);
+            color: var(--teal);
+        }
+        .item-link {
+            font-family: 'DM Mono', monospace;
+            font-size: 10px;
+            color: var(--text-mid);
+            text-decoration: none;
+            letter-spacing: 0.5px;
+        }
+        .item-link:hover { color: var(--teal); }
+
+        .delete-btn {
+            background: rgba(255,69,69,0.08);
+            border: 1px solid rgba(255,69,69,0.15);
+            color: var(--red);
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 12px;
+            flex-shrink: 0;
+            transition: background 0.2s;
+        }
+        .delete-btn:active { background: rgba(255,69,69,0.18); }
+
+        /* ─── WORKOUT EXERCISE CARDS ─── */
+        .exercise-list { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+
+        .exercise-card {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.07);
+            border-radius: 16px;
+            padding: 16px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            position: relative;
+            overflow: hidden;
+            animation: cardIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+        @keyframes cardIn {
+            from { opacity: 0; transform: translateY(8px) scale(0.98); }
+            to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .exercise-card::before {
+            content: '';
+            position: absolute;
+            left: 0; top: 0; bottom: 0;
+            width: 3px;
+            background: linear-gradient(180deg, var(--accent), rgba(200,242,90,0.3));
+            border-radius: 0 2px 2px 0;
+        }
+
+        .ex-number {
+            font-family: 'DM Mono', monospace;
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--text-dim);
+            min-width: 20px;
+            text-align: center;
+            letter-spacing: 0.5px;
+        }
+
+        .ex-body { flex: 1; min-width: 0; }
+
+        .ex-name {
+            font-size: 16px;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+            color: var(--text);
+            line-height: 1.2;
+        }
+
+        .ex-bottom {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 8px;
+            flex-wrap: wrap;
+        }
+
+        .ex-sets-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: var(--accent-dim);
+            border: 1px solid rgba(200,242,90,0.2);
+            border-radius: 50px;
+            padding: 4px 10px 4px 8px;
+            font-family: 'DM Mono', monospace;
+            font-size: 11px;
+            color: var(--accent);
+            font-weight: 500;
+            letter-spacing: 0.3px;
+        }
+        .ex-sets-pill::before {
+            content: '●';
+            font-size: 6px;
+            opacity: 0.7;
+        }
+
+        .ex-video-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: var(--teal-dim);
+            border: 1px solid rgba(90,242,224,0.2);
+            border-radius: 50px;
+            padding: 4px 10px;
+            font-family: 'DM Mono', monospace;
+            font-size: 11px;
+            color: var(--teal);
+            text-decoration: none;
+            letter-spacing: 0.3px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .ex-video-btn:active { background: rgba(90,242,224,0.18); }
+        .ex-video-icon { font-size: 9px; }
+
+        .ex-delete {
+            background: none;
+            border: none;
+            color: var(--text-dim);
+            font-size: 14px;
+            cursor: pointer;
+            padding: 6px;
+            border-radius: 8px;
+            flex-shrink: 0;
+            transition: color 0.2s;
+            line-height: 1;
+        }
+        .ex-delete:active { color: var(--red); }
+
+        /* ─── CHART CHIPS ─── */
+        .chip-row {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding-bottom: 14px;
+            scrollbar-width: none;
+        }
+        .chip-row::-webkit-scrollbar { display: none; }
+        .chip {
+            white-space: nowrap;
+            padding: 8px 16px;
+            border-radius: 50px;
+            font-family: 'DM Mono', monospace;
+            font-size: 11px;
+            letter-spacing: 1px;
+            border: 1px solid var(--border);
+            color: var(--text-mid);
+            background: var(--surface);
+            cursor: pointer;
+            transition: all 0.2s;
+            flex-shrink: 0;
+        }
+        .chip.active {
+            background: var(--accent-dim);
+            border-color: rgba(200,242,90,0.3);
+            color: var(--accent);
+        }
+
+        /* ─── CHART WRAPPER ─── */
+        .chart-wrap {
+            position: relative;
+            height: 180px;
+            width: 100%;
+        }
+        .chart-wrap canvas {
+            position: absolute;
+            inset: 0;
+        }
+
+        /* ─── STAT ROW ─── */
+        .stat-row {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .stat-box {
+            flex: 1;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 16px;
+            text-align: center;
+        }
+        .stat-val {
+            font-size: 26px;
+            font-weight: 800;
+            letter-spacing: -1px;
+            color: var(--accent);
+        }
+        .stat-label {
+            font-family: 'DM Mono', monospace;
+            font-size: 9px;
+            letter-spacing: 2px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            margin-top: 4px;
+        }
+
+        /* ─── TAB BAR ─── */
+        .tab-bar {
+            position: fixed;
+            bottom: 0; left: 0; right: 0;
+            background: rgba(8,8,8,0.85);
+            backdrop-filter: blur(30px);
+            -webkit-backdrop-filter: blur(30px);
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            padding: 12px 0;
+            padding-bottom: calc(12px + env(safe-area-inset-bottom));
+            z-index: 1000;
+        }
+        .tab-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            cursor: pointer;
+            flex: 1;
+            padding: 4px 0;
+            color: var(--text-dim);
+            transition: color 0.2s;
+            text-decoration: none;
+        }
+        .tab-item.active { color: var(--accent); }
+        .tab-icon {
+            font-size: 20px;
+            line-height: 1;
+            transition: transform 0.2s;
+        }
+        .tab-item.active .tab-icon { transform: scale(1.1); }
+        .tab-label {
+            font-family: 'DM Mono', monospace;
+            font-size: 9px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            font-weight: 500;
+        }
+
+        /* ─── EMPTY STATE ─── */
+        .empty-state {
+            text-align: center;
+            padding: 32px 20px;
+            color: var(--text-dim);
+        }
+        .empty-state-icon { font-size: 32px; margin-bottom: 10px; }
+        .empty-state-text {
+            font-family: 'DM Mono', monospace;
+            font-size: 11px;
+            letter-spacing: 1px;
+        }
+
+    </style>
+</head>
+<body>
+
+<!-- ╔══════════════════════════════╗ -->
+<!-- ║       TAB: TRÉNINK          ║ -->
+<!-- ╚══════════════════════════════╝ -->
+<div id="workouts" class="container active">
+    <div class="page-header">
+        <div class="page-eyebrow">Elite Fitness</div>
+        <div class="page-title">Trénink<span> 💪</span></div>
+    </div>
+
+    <div class="section-label"><span class="section-label-text">Den 01</span></div>
+    <div class="card">
+        <div class="day-badge">⚡ Den 1</div>
+        <div class="input-group">
+            <input type="text" id="w1-name" placeholder="Název cviku">
+            <input type="number" id="w1-sets" placeholder="Počet sérií">
+            <input type="text" id="w1-link" placeholder="Odkaz na video (volitelné)">
+            <button class="btn btn-accent" onclick="addWorkout(1)">+ Přidat cvik</button>
+        </div>
+        <div id="list-w1"></div>
+    </div>
+
+    <div class="section-label"><span class="section-label-text">Den 02</span></div>
+    <div class="card">
+        <div class="day-badge">⚡ Den 2</div>
+        <div class="input-group">
+            <input type="text" id="w2-name" placeholder="Název cviku">
+            <input type="number" id="w2-sets" placeholder="Počet sérií">
+            <input type="text" id="w2-link" placeholder="Odkaz na video (volitelné)">
+            <button class="btn btn-accent" onclick="addWorkout(2)">+ Přidat cvik</button>
+        </div>
+        <div id="list-w2"></div>
+    </div>
+
+    <div class="section-label"><span class="section-label-text">Den 03</span></div>
+    <div class="card">
+        <div class="day-badge">⚡ Den 3</div>
+        <div class="input-group">
+            <input type="text" id="w3-name" placeholder="Název cviku">
+            <input type="number" id="w3-sets" placeholder="Počet sérií">
+            <input type="text" id="w3-link" placeholder="Odkaz na video (volitelné)">
+            <button class="btn btn-accent" onclick="addWorkout(3)">+ Přidat cvik</button>
+        </div>
+        <div id="list-w3"></div>
+    </div>
+</div>
+
+<!-- ╔══════════════════════════════╗ -->
+<!-- ║       TAB: VÁHA             ║ -->
+<!-- ╚══════════════════════════════╝ -->
+<div id="weight" class="container">
+    <div class="page-header">
+        <div class="page-eyebrow">Body Tracking</div>
+        <div class="page-title">Váha<span> ⚖️</span></div>
+        <div id="weight-summary" class="stats-summary"></div>
+    </div>
+
+    <div id="weight-stats-row" class="stat-row" style="display:none"></div>
+
+    <div class="card">
+        <div class="chart-wrap">
+            <canvas id="weightChart"></canvas>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="day-badge">📝 Nový záznam</div>
+        <div class="input-group">
+            <input type="number" step="0.1" id="kg-val" placeholder="Váha v kg (např. 74.5)">
+            <input type="date" id="kg-date">
+            <button class="btn btn-teal" onclick="addWeight()">Uložit váhu</button>
+        </div>
+        <div id="list-weight"></div>
+    </div>
+</div>
+
+<!-- ╔══════════════════════════════╗ -->
+<!-- ║       TAB: TĚLO             ║ -->
+<!-- ╚══════════════════════════════╝ -->
+<div id="body" class="container">
+    <div class="page-header">
+        <div class="page-eyebrow">Body Tracking</div>
+        <div class="page-title">Rozměry<span> 📏</span></div>
+    </div>
+
+    <div class="card">
+        <div id="chip-list" class="chip-row"></div>
+        <div class="chart-wrap">
+            <canvas id="bodyChart"></canvas>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="day-badge">📝 Nový záznam</div>
+        <div class="input-group">
+            <input type="text" id="body-part" placeholder="Část těla (např. Hrudník)">
+            <input type="number" step="0.1" id="body-cm" placeholder="Centimetry">
+            <input type="date" id="body-date">
+            <button class="btn btn-ghost" onclick="addBodyMeasure()">Uložit rozměr</button>
+        </div>
+        <div id="list-body"></div>
+    </div>
+</div>
+
+<!-- ╔══════════════════════════════╗ -->
+<!-- ║       TAB BAR               ║ -->
+<!-- ╚══════════════════════════════╝ -->
+<nav class="tab-bar">
+    <div class="tab-item active" onclick="openTab(this, 'workouts')">
+        <span class="tab-icon">🔥</span>
+        <span class="tab-label">Cviky</span>
+    </div>
+    <div class="tab-item" onclick="openTab(this, 'weight')">
+        <span class="tab-icon">📉</span>
+        <span class="tab-label">Váha</span>
+    </div>
+    <div class="tab-item" onclick="openTab(this, 'body')">
+        <span class="tab-icon">📏</span>
+        <span class="tab-label">Tělo</span>
+    </div>
+</nav>
+
+<script>
+    let db = JSON.parse(localStorage.getItem('fitnessAppDB_v2')) || { w: {1:[], 2:[], 3:[]}, kg: [], body: [] };
+    let weightChart, bodyChart;
+    let currentBodyPart = "";
+
+    Chart.defaults.color = '#555';
+    Chart.defaults.borderColor = 'rgba(255,255,255,0.05)';
+
+    function openTab(el, tabName) {
+        document.querySelectorAll('.container').forEach(c => c.classList.remove('active'));
+        document.querySelectorAll('.tab-item').forEach(n => n.classList.remove('active'));
+        document.getElementById(tabName).classList.add('active');
+        el.classList.add('active');
+        if (tabName === 'weight') setTimeout(initWeightChart, 100);
+        if (tabName === 'body')   setTimeout(initBodyChart, 100);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function sortByDate(arr) {
+        return arr.sort((a, b) => new Date(a.date) - new Date(b.date));
+    }
+
+    function addWorkout(day) {
+        const name = document.getElementById(`w${day}-name`).value.trim();
+        const sets = document.getElementById(`w${day}-sets`).value;
+        const link = document.getElementById(`w${day}-link`).value.trim();
+        if (!name) return;
+        db.w[day].push({ name, sets, link, id: Date.now() });
+        save();
+        ['name','sets','link'].forEach(f => document.getElementById(`w${day}-${f}`).value = '');
+    }
+
+    function addWeight() {
+        const val = parseFloat(document.getElementById('kg-val').value);
+        const dateVal = document.getElementById('kg-date').value || today();
+        if (!val) return;
+        db.kg.push({ val, date: dateVal, id: Date.now() });
+        db.kg = sortByDate(db.kg);
+        save();
+        initWeightChart();
+        document.getElementById('kg-val').value = '';
+        document.getElementById('kg-date').value = '';
+    }
+
+    function addBodyMeasure() {
+        const part = document.getElementById('body-part').value.trim();
+        const cm = parseFloat(document.getElementById('body-cm').value);
+        const dateVal = document.getElementById('body-date').value || today();
+        if (!part || !cm) return;
+        db.body.push({ part, cm, date: dateVal, id: Date.now() });
+        db.body = sortByDate(db.body);
+        currentBodyPart = part;
+        save();
+        initBodyChart();
+        document.getElementById('body-part').value = '';
+        document.getElementById('body-cm').value = '';
+        document.getElementById('body-date').value = '';
+    }
+
+    function remove(type, id, day = null) {
+        if (day) db.w[day] = db.w[day].filter(i => i.id !== id);
+        else db[type] = db[type].filter(i => i.id !== id);
+        save();
+        if (type === 'kg') initWeightChart();
+        if (type === 'body') initBodyChart();
+    }
+
+    function save() {
+        localStorage.setItem('fitnessAppDB_v2', JSON.stringify(db));
+        render();
+    }
+
+    function today() { return new Date().toISOString().split('T')[0]; }
+    function formatDate(d) { return new Date(d + 'T00:00:00').toLocaleDateString('cs-CZ', { day:'numeric', month:'short' }); }
+
+    function render() {
+        for (let i = 1; i <= 3; i++) {
+            const list = db.w[i];
+            document.getElementById(`list-w${i}`).innerHTML = list.length === 0
+                ? `<div class="empty-state"><div class="empty-state-icon">🏋️</div><div class="empty-state-text">Žádné cviky</div></div>`
+                : `<div class="exercise-list">${list.map((x, idx) => `
+                <div class="exercise-card" style="animation-delay:${idx * 0.04}s">
+                    <span class="ex-number">${String(idx + 1).padStart(2,'0')}</span>
+                    <div class="ex-body">
+                        <div class="ex-name">${x.name}</div>
+                        <div class="ex-bottom">
+                            ${x.sets ? `<span class="ex-sets-pill">${x.sets} sérií</span>` : ''}
+                            ${x.link ? `<a class="ex-video-btn" href="${x.link}" target="_blank"><span class="ex-video-icon">▶</span> video</a>` : ''}
+                        </div>
+                    </div>
+                    <button class="ex-delete" onclick="remove('w', ${x.id}, ${i})">✕</button>
+                </div>`).join('')}</div>`;
+        }
+
+        document.getElementById('list-weight').innerHTML = [...db.kg].reverse().map(x => `
+            <div class="list-divider"></div>
+            <div class="list-item">
+                <div class="item-left">
+                    <div class="item-name">${x.val} <span style="font-size:13px;color:var(--text-mid)">kg</span></div>
+                    <div class="item-meta"><span class="badge badge-teal">${formatDate(x.date)}</span></div>
+                </div>
+                <div onclick="remove('kg', ${x.id})" class="delete-btn">✕</div>
+            </div>`).join('') || `<div class="empty-state"><div class="empty-state-icon">⚖️</div><div class="empty-state-text">Žádné záznamy</div></div>`;
+
+        document.getElementById('list-body').innerHTML = [...db.body].reverse().map(x => `
+            <div class="list-divider"></div>
+            <div class="list-item">
+                <div class="item-left">
+                    <div class="item-name">${x.part}: <span style="color:var(--accent)">${x.cm} cm</span></div>
+                    <div class="item-meta"><span class="badge badge-teal">${formatDate(x.date)}</span></div>
+                </div>
+                <div onclick="remove('body', ${x.id})" class="delete-btn">✕</div>
+            </div>`).join('') || `<div class="empty-state"><div class="empty-state-icon">📏</div><div class="empty-state-text">Žádné záznamy</div></div>`;
+
+        updateWeightStats();
+    }
+
+    function updateWeightStats() {
+        const el = document.getElementById('weight-summary');
+        const row = document.getElementById('weight-stats-row');
+        if (db.kg.length < 2) {
+            el.textContent = 'Přidej aspoň dva záznamy';
+            if (row) row.style.display = 'none';
+            return;
+        }
+        const first = db.kg[0].val, last = db.kg[db.kg.length-1].val;
+        const diff = (last - first).toFixed(1);
+        const dir = diff > 0 ? '↑ přibráno' : '↓ zhubnuto';
+        el.textContent = `${dir} ${Math.abs(diff)} kg celkem`;
+        if (row) {
+            row.style.display = 'flex';
+            row.innerHTML = `
+                <div class="stat-box"><div class="stat-val">${first}</div><div class="stat-label">Start kg</div></div>
+                <div class="stat-box"><div class="stat-val">${last}</div><div class="stat-label">Aktuál kg</div></div>
+                <div class="stat-box"><div class="stat-val" style="color:${diff > 0 ? 'var(--teal)' : 'var(--accent)'};">${diff > 0 ? '+' : ''}${diff}</div><div class="stat-label">Změna</div></div>`;
+        }
+    }
+
+    function makeGradient(ctx, color) {
+        const g = ctx.createLinearGradient(0, 0, 0, 180);
+        g.addColorStop(0, color.replace(')', ', 0.22)').replace('#', 'rgba(').replace(/rgba\(([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/, (_, r, g2, b) => `rgba(${parseInt(r,16)},${parseInt(g2,16)},${parseInt(b,16)}`));
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        return g;
+    }
+
+    function hexToRgba(hex, a) {
+        const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+        return `rgba(${r},${g},${b},${a})`;
+    }
+
+    function initWeightChart() {
+        const canvas = document.getElementById('weightChart');
+        const ctx = canvas.getContext('2d');
+        if (weightChart) weightChart.destroy();
+        const ACCENT = '#c8f25a';
+        const grad = ctx.createLinearGradient(0, 0, 0, 180);
+        grad.addColorStop(0, hexToRgba(ACCENT, 0.25));
+        grad.addColorStop(1, hexToRgba(ACCENT, 0));
+
+        weightChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: db.kg.map(d => formatDate(d.date)),
+                datasets: [{
+                    data: db.kg.map(d => d.val),
+                    borderColor: ACCENT,
+                    backgroundColor: grad,
+                    borderWidth: 2,
+                    tension: 0.45,
+                    fill: true,
+                    pointRadius: db.kg.length < 12 ? 4 : 2,
+                    pointBackgroundColor: ACCENT,
+                    pointBorderColor: '#080808',
+                    pointBorderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        grid: { color: 'rgba(255,255,255,0.04)' },
+                        ticks: { font: { family: 'DM Mono', size: 10 }, color: '#555' }
+                    },
+                    x: { display: false }
+                },
+                plugins: { legend: { display: false }, tooltip: {
+                    backgroundColor: 'rgba(20,20,20,0.95)',
+                    titleFont: { family: 'Syne', size: 13, weight: '700' },
+                    bodyFont: { family: 'DM Mono', size: 11 },
+                    borderColor: 'rgba(255,255,255,0.08)',
+                    borderWidth: 1,
+                    padding: 12
+                }}
+            }
+        });
+    }
+
+    function initBodyChart() {
+        const parts = [...new Set(db.body.map(b => b.part))];
+        const chipList = document.getElementById('chip-list');
+        if (!currentBodyPart && parts.length > 0) currentBodyPart = parts[0];
+        chipList.innerHTML = parts.map(p =>
+            `<div class="chip ${p === currentBodyPart ? 'active' : ''}" onclick="currentBodyPart='${p}'; initBodyChart();">${p}</div>`
+        ).join('');
+
+        const partData = db.body.filter(b => b.part === currentBodyPart);
+        const canvas = document.getElementById('bodyChart');
+        const ctx = canvas.getContext('2d');
+        if (bodyChart) bodyChart.destroy();
+        if (partData.length === 0) return;
+
+        const TEAL = '#5af2e0';
+        const grad = ctx.createLinearGradient(0, 0, 0, 180);
+        grad.addColorStop(0, hexToRgba(TEAL, 0.2));
+        grad.addColorStop(1, hexToRgba(TEAL, 0));
+
+        bodyChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: partData.map(d => formatDate(d.date)),
+                datasets: [{
+                    data: partData.map(d => d.cm),
+                    borderColor: TEAL,
+                    backgroundColor: grad,
+                    borderWidth: 2,
+                    tension: 0.45,
+                    fill: true,
+                    pointRadius: partData.length < 12 ? 4 : 2,
+                    pointBackgroundColor: TEAL,
+                    pointBorderColor: '#080808',
+                    pointBorderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        grid: { color: 'rgba(255,255,255,0.04)' },
+                        ticks: { font: { family: 'DM Mono', size: 10 }, color: '#555' }
+                    },
+                    x: { display: false }
+                },
+                plugins: { legend: { display: false }, tooltip: {
+                    backgroundColor: 'rgba(20,20,20,0.95)',
+                    titleFont: { family: 'Syne', size: 13, weight: '700' },
+                    bodyFont: { family: 'DM Mono', size: 11 },
+                    borderColor: 'rgba(255,255,255,0.08)',
+                    borderWidth: 1,
+                    padding: 12
+                }}
+            }
+        });
+    }
+
+    render();
+    setTimeout(() => { initWeightChart(); initBodyChart(); }, 200);
+</script>
+</body>
+</html>
